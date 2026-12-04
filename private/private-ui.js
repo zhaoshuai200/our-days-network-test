@@ -1,5 +1,5 @@
 document.title='把日子收藏 · 我们的相册';
-document.querySelector('.preview-note').textContent='加密相册 · 只读体验 · 请保留原始文件备份';
+document.querySelector('.preview-note').textContent='加密相册 · 请保留原始文件备份';
 document.querySelector('.appearance-note').textContent='外观选择仅在本次打开期间有效';
 const privateNote=document.createElement('p');privateNote.className='private-session-note';privateNote.textContent='精选和外观调整仅在本次解锁期间有效。';document.querySelector('.footer').append(privateNote);
 
@@ -12,6 +12,7 @@ if(window.localApp?.hasCover)window.resolvePrivatePhoto('/private-media/home-cov
 let privateDetailController;
 document.querySelector('#detail').addEventListener('close',()=>{privateDetailController?.abort();neighborController?.abort();});
 window.loadPrivateDetail=async(photo,memory,index,quality='view')=>{
+ window.updateMemoryCoverControl?.();
  privateDetailController?.abort();const controller=new AbortController();privateDetailController=controller;
  const link=document.querySelector('#detailOriginal');
  const current=()=>!controller.signal.aborted&&activeMemory===memory&&activePhoto===index&&photo.isConnected&&document.querySelector('#detail').open;

@@ -35,6 +35,7 @@ const MobileAlbum=(()=>{
    const next=structuredClone(state);
    if(change.record){next.records.push(change.record);Object.assign(next.mediaIndex,change.mediaIndex);Object.assign(next.viewIndex,change.viewIndex);next.chunks.push(...change.chunks);}
    if(Object.hasOwn(change,'music'))next.music=change.music;
+   if(change.cover)next.covers={...(next.covers||{}),[change.cover.memoryId]:change.cover.photo};
    next.applied.push(change.id);
    const sha=await blob(api,await seal(enc.encode(JSON.stringify(next)),key));
    const inventory=await api('/git/trees/'+tree+'?recursive=1');const used=inventory.tree.reduce((sum,x)=>sum+(x.size||0),0);
@@ -45,6 +46,17 @@ const MobileAlbum=(()=>{
    catch(e){if(n===2||![409,422].includes(e.status))throw e;}
   }
  }
+ function applyCovers(records,covers={}){
+  for(const record of records){const selected=Object.hasOwn(covers,String(record.id))?covers[String(record.id)]:null;
+   const index=record.photos.indexOf(selected);if(index>=0)record.cover=index;
+  }return records;
+ }
+ async function saveCover(api,key,records,memoryId,photo){
+  const first=await snapshot(api,key),record=[...records,...first.state.records].find(m=>String(m.id)===String(memoryId));
+  if(!record||!record.photos.includes(photo))throw Error('这张照片不属于当前回忆，请重新打开相册后再试。');
+  if(first.state.covers?.[String(memoryId)]===photo)return first.head;
+  return publish(api,key,{id:uid(),cover:{memoryId:String(memoryId),photo}},[],first);
+ }
  async function variants(file){const url=URL.createObjectURL(file),img=new Image();try{img.src=url;await img.decode();
    const width=img.naturalWidth,height=img.naturalHeight;if(!width||!height||width*height>100e6)throw Error();
    const result={width,height};for(const [name,edge,q]of [['thumb',320,.72],['view',1920,.86],['full',3200,.94]]){
@@ -53,5 +65,5 @@ const MobileAlbum=(()=>{
     const b=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',q));if(!b)throw Error();result[name]={mime:b.type,data:new Uint8Array(await b.arrayBuffer())};canvas.width=canvas.height=1;
    }return result;
   }catch{throw Error('这张照片无法读取。请从相册导出为 JPG 或 PNG 后重试。');}finally{img.removeAttribute('src');URL.revokeObjectURL(url);}}
- return {uid,enc,b64,importKey,seal,openState,github,snapshot,asset,publish,variants};
+ return {uid,enc,b64,importKey,seal,openState,github,snapshot,asset,publish,variants,applyCovers,saveCover};
 })();

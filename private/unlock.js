@@ -1,7 +1,7 @@
 (()=>{
  const $=id=>document.getElementById(id),urls=new Set(),aad=new TextEncoder().encode('our-days-private-v1');
  let generation=0,controller,retryKey=null;
- const revision='gate9';
+ const revision='cover12';
  function bytes(text){return Uint8Array.from(atob(text.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));}
  function status(text,current){if(current===generation)$('status').textContent=text;}
  // Bound both idle connections and total transfer time. Locking cancels retries too.
@@ -34,7 +34,7 @@
   window.cipherCache?.put(file,data);return decoded;
  }
  async function decrypt(file,key,signal,report){return JSON.parse(new TextDecoder().decode(await decryptBytes(file,key,signal,report)));}
- function clearMedia(){delete window.privatePhoto;for(const url of urls)URL.revokeObjectURL(url);urls.clear();}
+ function clearMedia(){delete window.privatePhoto;delete window.savePrivateCover;for(const url of urls)URL.revokeObjectURL(url);urls.clear();}
  function lock(){++generation;controller?.abort();retryKey=null;clearMedia();$('viewer').hidden=true;$('viewer').removeAttribute('srcdoc');$('session').hidden=true;$('entry').hidden=false;$('accessKey').value='';$('accessKey').required=true;$('progress').hidden=true;$('cancel').hidden=true;$('unlock').disabled=false;$('unlock').textContent='打开相册';$('status').textContent='';}
  $('lock').onclick=lock;$('cancel').onclick=()=>{lock();$('status').textContent='已取消，可以重新打开相册。';};
  $('accessKey').addEventListener('input',()=>{retryKey=null;$('accessKey').required=true;$('unlock').textContent='打开相册';});
@@ -44,7 +44,7 @@
   $('unlock').disabled=true;$('cancel').hidden=false;$('progress').hidden=true;
   try{
    if(!crypto.subtle)throw new Error('UNSUPPORTED');let key=retryKey;
-   if(!key){let raw;try{raw=bytes($('accessKey').value.trim());}catch{throw new Error('KEY');}if(raw.length!==32)throw new Error('KEY');key=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['decrypt']);raw.fill(0);}
+   if(!key){let raw;try{raw=bytes($('accessKey').value.trim());}catch{throw new Error('KEY');}if(raw.length!==32)throw new Error('KEY');key=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt','decrypt']);raw.fill(0);}
    status('正在下载相册目录…',current);
    const manifest=await decrypt('manifest.bin',key,signal,p=>status(p.attempt?`目录连接重试 ${p.attempt} / 2…`:'正在下载相册目录…',current));
    if(current!==generation)return;if(manifest.version!==1)throw new Error('VERSION');
@@ -54,6 +54,7 @@
    const updates=await decrypt('mobile.bin',key,signal);if(current!==generation)return;
    if(updates.kind!=='mobile-album-v1')throw new Error('VERSION');
    manifest.records.push(...updates.records);manifest.chunks.push(...updates.chunks);Object.assign(manifest.mediaIndex,updates.mediaIndex);Object.assign(manifest.viewIndex,updates.viewIndex);
+   MobileAlbum.applyCovers(manifest.records,updates.covers||{});
    if(updates.music)manifest.mediaIndex['/mobile/music']=updates.music;
    const media={};$('progress').hidden=false;$('progress').max=manifest.chunks.length;
    for(let i=0;i<manifest.chunks.length;i++){
@@ -92,6 +93,12 @@
     }
    }));
    if(current!==generation)return;
+   window.savePrivateCover=async(memoryId,photo,token)=>{
+    signal.throwIfAborted();if(!token.startsWith('github_pat_'))throw Error('请填写 GitHub 专用上传令牌，和手机上传时使用的相同。');
+    const api=MobileAlbum.github(token,signal);
+    const result=await MobileAlbum.saveCover(api,key,manifest.records,memoryId,photo);
+    signal.throwIfAborted();return result;
+   };
    const records=manifest.records.map(m=>({...m,thumbs:m.thumbs.map(u=>media[u])}));if(records.some(m=>m.thumbs.some(u=>!u)))throw new Error('MISSING');
    const app={photosPrepared:true,readyViews,music:updates.music||null,settings:manifest.settings,hasCover:manifest.hasCover,coverUrl:readyViews['/private-media/home-cover']||media['/private-media/home-cover']};
    status('正在打开相册…',current);let html=new TextDecoder().decode(await download('private-app.html?v='+revision,signal));if(current!==generation)return;
