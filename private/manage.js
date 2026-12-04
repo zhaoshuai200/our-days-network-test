@@ -12,7 +12,7 @@
  const val=id=>$(id).value.trim();
  async function deployed(key,id){const ctrl=new AbortController(),t=setTimeout(()=>ctrl.abort(),10000);try{const res=await fetch('vault/mobile.bin?t='+Date.now(),{signal:ctrl.signal,cache:'no-store'});if(!res.ok)return false;return (await M.openState(new Uint8Array(await res.arrayBuffer()),key)).applied.includes(id);}catch{return false;}finally{clearTimeout(t);}}
  async function check(){const p=published;if(!p)return;$('check').disabled=true;const done=await deployed(p.key,p.id);if(p!==published)return;$('check').disabled=false;
-  if(done){status('已上线。重新打开相册，就能看到这次更新。');$('result').hidden=false;$('check').hidden=true;}else status('已提交给 GitHub，网站仍在发布。请稍后检查，不用再次上传。');}
+  if(done){status('已上线，已清空本次选择的文件。可以继续选择下一批，或打开相册查看。');$('result').hidden=false;$('check').hidden=true;}else status('已提交给 GitHub，网站仍在发布。已清空本次选择的文件，可以继续选择下一批，不用重复上传。');}
  $('check').onclick=check;
  $('editor').onsubmit=async e=>{e.preventDefault();if(busy||published)return;const run=++epoch;let localOp;
   try{
@@ -36,7 +36,7 @@
     }
    }
    status('正在发布这次更新…');if(!first.state.applied.includes(op.id))await M.publish(api,key,op.change,op.entries,first);sig.throwIfAborted();
-   published={key,id:op.id};$('submit').disabled=true;$('check').hidden=false;status('提交成功，网站正在自动更新。');await check();
+   published={key,id:op.id};$('photos').value='';$('music').value='';clearPreviews();$('submit').disabled=true;$('check').hidden=false;status('提交成功，已清空本次选择的文件，网站正在自动更新。');await check();
   }catch(error){if(run===epoch)status((error.message||'未完成发布')+'\n如需重试，请保留本页的选择。');}
   finally{if(run===epoch){busy=false;$('fields').disabled=false;}}
  };
