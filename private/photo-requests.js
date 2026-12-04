@@ -6,7 +6,7 @@ window.createPhotoRequests=({load,signal})=>{
   queue.sort((a,b)=>b.priority-a.priority);
   while(running<2){
    const index=queue.findIndex(t=>t.priority>0||background<1);if(index<0)return;
-   const task=queue.splice(index,1)[0];task.started=true;running++;const bg=task.priority===0;if(bg)background++;
+   const task=queue.splice(index,1)[0];task.started=true;running++;const bg=task.priority<=0;if(bg)background++;
    const report=p=>{task.last=p;for(const user of task.users)user.report?.(p);};
    load(task.id,task.controller.signal,report).then(value=>{
     if(task.controller.signal.aborted)return;
