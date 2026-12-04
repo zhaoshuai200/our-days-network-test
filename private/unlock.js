@@ -1,7 +1,7 @@
 (()=>{
  const $=id=>document.getElementById(id),urls=new Set(),aad=new TextEncoder().encode('our-days-private-v1');
  let generation=0,controller,retryKey=null;
- const revision='all8';
+ const revision='gate9';
  function bytes(text){return Uint8Array.from(atob(text.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));}
  function status(text,current){if(current===generation)$('status').textContent=text;}
  // Bound both idle connections and total transfer time. Locking cancels retries too.
@@ -75,17 +75,34 @@
     const url=URL.createObjectURL(new Blob([data],{type:asset.mime}));urls.add(url);return url;
    }});
    window.privatePhoto=(route,options={})=>requestPhoto((options.quality==='full'?'full':'view')+'|'+route,options);
+   // Prepare both display sizes before exposing the album; limit transfers for mobile devices.
+   const routes=[...new Set(manifest.records.flatMap(m=>m.photos))];
+   if(manifest.hasCover)routes.push('/private-media/home-cover');
+   const readyViews={};let next=0,completed=0;
+   $('progress').max=routes.length;$('progress').value=0;
+   const reportReady=()=>status(`正在准备高清照片 ${completed} / ${routes.length} · 完成后自动进入相册`,current);
+   reportReady();
+   await Promise.all(Array.from({length:Math.min(2,routes.length)},async()=>{
+    while(next<routes.length){
+     signal.throwIfAborted();const route=routes[next++];
+     const view=await window.privatePhoto(route,{priority:1,signal});
+     await window.privatePhoto(route,{quality:'full',priority:1,signal});
+     signal.throwIfAborted();if(current!==generation)return;
+     readyViews[route]=view;completed++;$('progress').value=completed;reportReady();
+    }
+   }));
+   if(current!==generation)return;
    const records=manifest.records.map(m=>({...m,thumbs:m.thumbs.map(u=>media[u])}));if(records.some(m=>m.thumbs.some(u=>!u)))throw new Error('MISSING');
-   const app={music:updates.music||null,settings:manifest.settings,hasCover:manifest.hasCover,coverUrl:media['/private-media/home-cover']};
+   const app={photosPrepared:true,readyViews,music:updates.music||null,settings:manifest.settings,hasCover:manifest.hasCover,coverUrl:readyViews['/private-media/home-cover']||media['/private-media/home-cover']};
    status('正在打开相册…',current);let html=new TextDecoder().decode(await download('private-app.html?v='+revision,signal));if(current!==generation)return;
    const safe=value=>JSON.stringify(value).replaceAll('<','\\u003c');
    html=html.replace('<head>','<head><base href="'+new URL('./',location.href).href+'">').replace('<!--PRIVATE_STATE-->',()=>'<script>window.localMemories='+safe(records)+';window.localApp='+safe(app)+';window.resolvePrivatePhoto=parent.privatePhoto;window.privatePreferences={store:new Map(),getItem(k){return this.store.get(k)||null},setItem(k,v){this.store.set(k,v)}};<\/script>');
    $('viewer').srcdoc=html;$('viewer').hidden=false;$('session').hidden=false;$('entry').hidden=true;retryKey=null;
   }catch(e){
-   if(current!==generation)return;clearMedia();
+   if(current!==generation)return;controller.abort();clearMedia();
    const network=['NETWORK','TIMEOUT'].includes(e.message);
    if(!network){retryKey=null;$('accessKey').required=true;}
-   status(e.message==='UNSUPPORTED'?'当前浏览器不支持安全解密，请用最新版 Safari 或手机浏览器打开。':network?'照片下载中断，已自动重试两次。请检查网络，再点“重试打开”。':'密钥不正确或加密数据校验失败，请检查后重试。',current);
+   status(e.message==='UNSUPPORTED'?'当前浏览器不支持安全解密，请用最新版 Safari 或手机浏览器打开。':network?'照片下载中断，自动重试后仍未完成。已下载的加密文件会尽量保留，请检查网络，再点“重试打开”。':'密钥不正确或加密数据校验失败，请检查后重试。',current);
    $('unlock').textContent=network?'重试打开':'打开相册';$('progress').hidden=true;
   }finally{if(current===generation){$('unlock').disabled=false;$('cancel').hidden=true;}}
  };

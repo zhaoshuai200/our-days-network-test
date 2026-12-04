@@ -31,7 +31,7 @@ window.loadPrivateDetail=async(photo,memory,index,quality='view')=>{
 
   if(link){
    if(quality==='full'){link.href=url;link.textContent='查看高清照片 ↗';link.onclick=null;}
-   else{link.href='#';link.textContent='加载高清大图（3200px）';link.onclick=event=>{event.preventDefault();window.loadPrivateDetail(photo,memory,index,'full');};}
+   else{link.href='#';link.textContent='查看高清大图（3200px）';link.onclick=event=>{event.preventDefault();window.loadPrivateDetail(photo,memory,index,'full');};}
   }
  }catch{
   if(!current())return;

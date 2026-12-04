@@ -1,5 +1,5 @@
 // Commit the selected photo and its metadata together, only after decode succeeds.
-const readyViews=new Map();
+const readyViews=new Map(Object.entries(window.localApp?.readyViews||{}));
 async function prepareView(route,options={}){
  options.signal?.throwIfAborted();if(readyViews.has(route))return readyViews.get(route);
  const url=await window.resolvePrivatePhoto(route,options),image=new Image();image.src=url;await image.decode();

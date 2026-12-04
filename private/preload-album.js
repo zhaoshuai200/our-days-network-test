@@ -18,7 +18,7 @@ window.startAlbumPreload=({records,view,full,onProgress,signal})=>{
  }
  const done=run();return {done,retry:run};
 };
-if(typeof document!=='undefined'){
+if(typeof document!=='undefined'&&!window.localApp?.photosPrepared){
  const state=document.createElement('p');state.className='private-session-note';state.setAttribute('role','status');state.setAttribute('aria-live','off');
  const retry=document.createElement('button');retry.type='button';retry.textContent='重试未完成的照片';retry.hidden=true;
  document.querySelector('.footer').append(state,retry);
