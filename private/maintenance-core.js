@@ -22,8 +22,10 @@ const MobileAlbum=(()=>{
  async function snapshot(api,key){
   const head=(await api('/git/ref/heads/main')).object.sha;
   const [commit,entry]=await Promise.all([api('/git/commits/'+head),api('/contents/'+statePath+'?ref='+head)]);
-  const data=entry.content|| (await api('/git/blobs/'+entry.sha)).content;
-  return {head,tree:commit.tree.sha,state:await openState(un64(data),key)};
+  // Read binary ciphertext from the Git blob API, never the Contents text representation.
+  const blob=await api('/git/blobs/'+entry.sha),data=un64(blob.content);
+  if(blob.encoding!=='base64'||data.byteLength!==blob.size)throw Error('维护目录下载不完整，请重试。');
+  return {head,tree:commit.tree.sha,state:await openState(data,key)};
  }
  async function blob(api,data){return (await api('/git/blobs','POST',{content:b64(data),encoding:'base64'})).sha;}
  async function asset(api,key,data,entries){const file=uid()+'.bin';const sha=await blob(api,await seal(data,key));entries.push({path:'private/vault/'+file,mode:'100644',type:'blob',sha,bytes:data.byteLength+28});return file;}
